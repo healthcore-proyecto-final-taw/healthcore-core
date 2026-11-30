@@ -1,0 +1,419 @@
+openapi: 3.0.3
+info:
+  title: Health-Core - API del nucleo central
+  version: 1.0.0
+  description: |
+    API que usan el centro clinico y el dispensador. Todas las rutas exigen el header
+    X-API-KEY del nodo. Las rutas del clinico ademas piden el token del medico
+    (Authorization: Bearer). Los errores siempre vienen como { "error": "mensaje" }.
+servers:
+  - url: https://healthcore-core.onrender.com/api
+  - url: http://localhost:8088/api
+
+tags:
+  - name: Nodos
+  - name: Clinico
+  - name: Dispensador
+
+security:
+  - apiKey: []
+
+paths:
+  /nodos/me:
+    get:
+      tags: [Nodos]
+      summary: Datos del nodo dueno de la API Key
+      responses:
+        '200':
+          description: Nodo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Nodo' }
+        '401': { $ref: '#/components/responses/E401' }
+
+  /auth/medicos/login:
+    post:
+      tags: [Clinico]
+      summary: Login del medico, regresa su token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: laura.mendoza@healthcore.test }
+                password: { type: string, example: medico123 }
+      responses:
+        '200':
+          description: Token del medico
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  medico:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      nombre: { type: string }
+                      cedula: { type: string }
+                      email: { type: string }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '422': { $ref: '#/components/responses/E422' }
+
+  /pacientes:
+    get:
+      tags: [Clinico]
+      summary: Busca un paciente por CURP
+      security: [{ apiKey: [], tokenMedico: [] }]
+      parameters:
+        - in: query
+          name: curp
+          required: true
+          schema: { type: string, example: PELJ900101HGTRPN01 }
+      responses:
+        '200':
+          description: Paciente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Paciente' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+    post:
+      tags: [Clinico]
+      summary: Registra un paciente
+      security: [{ apiKey: [], tokenMedico: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, curp, fecha_nacimiento]
+              properties:
+                nombre: { type: string }
+                curp: { type: string, minLength: 18, maxLength: 18 }
+                fecha_nacimiento: { type: string, format: date }
+                cobertura: { type: number, example: 500 }
+      responses:
+        '201':
+          description: Paciente creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Paciente' }
+        '401': { $ref: '#/components/responses/E401' }
+        '422': { $ref: '#/components/responses/E422' }
+
+  /pacientes/{id}/expedientes:
+    get:
+      tags: [Clinico]
+      summary: Historial de consultas del paciente
+      security: [{ apiKey: [], tokenMedico: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Lista de expedientes, el mas reciente primero
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Expediente' }
+        '401': { $ref: '#/components/responses/E401' }
+        '404': { $ref: '#/components/responses/E404' }
+
+  /expedientes:
+    post:
+      tags: [Clinico]
+      summary: Registra una consulta
+      security: [{ apiKey: [], tokenMedico: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paciente_id, motivo, diagnostico]
+              properties:
+                paciente_id: { type: integer }
+                motivo: { type: string }
+                diagnostico: { type: string }
+                notas: { type: string }
+      responses:
+        '201':
+          description: Expediente creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Expediente' }
+        '401': { $ref: '#/components/responses/E401' }
+        '422': { $ref: '#/components/responses/E422' }
+
+  /medicamentos:
+    get:
+      tags: [Clinico]
+      summary: Catalogo de medicamentos
+      security: [{ apiKey: [], tokenMedico: [] }]
+      responses:
+        '200':
+          description: Catalogo
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Medicamento' }
+        '401': { $ref: '#/components/responses/E401' }
+
+  /recetas:
+    post:
+      tags: [Clinico]
+      summary: Emite una receta firmada
+      description: El nucleo firma la receta con HMAC-SHA256. El codigo son los primeros 6 caracteres de la firma. Vence a los 30 dias.
+      security: [{ apiKey: [], tokenMedico: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paciente_id, medicamentos]
+              properties:
+                paciente_id: { type: integer, example: 1 }
+                expediente_id: { type: integer, nullable: true }
+                medicamentos:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [clave, cantidad]
+                    properties:
+                      clave: { type: string, example: MED-001 }
+                      cantidad: { type: integer, example: 2 }
+      responses:
+        '201':
+          description: Receta emitida
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  folio: { type: string, example: RX-TO2HDRF8 }
+                  codigo: { type: string, example: 3D7B89 }
+                  estado: { type: string, example: vigente }
+                  vence_en: { type: string, format: date-time }
+                  paciente:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      nombre: { type: string }
+                      curp: { type: string }
+                  medicamentos:
+                    type: array
+                    items: { $ref: '#/components/schemas/ItemReceta' }
+        '401': { $ref: '#/components/responses/E401' }
+        '422': { $ref: '#/components/responses/E422' }
+
+  /pacientes/{id}/recargas:
+    post:
+      tags: [Clinico]
+      summary: Recarga la cobertura del paciente
+      description: Si llega la misma Idempotency-Key con los mismos datos regresa la recarga original (200) sin sumar otra vez.
+      security: [{ apiKey: [], tokenMedico: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [monto]
+              properties:
+                monto: { type: number, example: 500 }
+      responses:
+        '201':
+          description: Recarga aplicada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultadoRecarga' }
+        '200':
+          description: Reintento con la misma Idempotency-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultadoRecarga' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '422': { $ref: '#/components/responses/E422' }
+
+  /recetas/{folio}:
+    get:
+      tags: [Dispensador]
+      summary: Valida la receta y regresa sus medicamentos
+      parameters:
+        - { in: path, name: folio, required: true, schema: { type: string, example: RX-TO2HDRF8 } }
+        - { in: query, name: codigo, required: true, schema: { type: string, example: 3D7B89 } }
+      responses:
+        '200':
+          description: Receta vigente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  folio: { type: string }
+                  estado: { type: string, example: vigente }
+                  paciente:
+                    type: object
+                    properties:
+                      nombre: { type: string }
+                  medicamentos:
+                    type: array
+                    items: { $ref: '#/components/schemas/ItemReceta' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+
+  /recetas/{folio}/surtir:
+    post:
+      tags: [Dispensador]
+      summary: Marca la receta como surtida y registra el consumo
+      description: |
+        En una transaccion bloquea la receta, revisa que siga vigente y que la cobertura alcance,
+        descuenta la cobertura y guarda los consumos. Si llega la misma Idempotency-Key regresa
+        el mismo resultado sin surtir dos veces.
+      parameters:
+        - { in: path, name: folio, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Receta surtida (o reintento con la misma llave)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  folio: { type: string }
+                  estado: { type: string, example: surtida }
+                  surtida_en: { type: string, format: date-time }
+                  cobertura_restante: { type: number }
+                  medicamentos:
+                    type: array
+                    items: { $ref: '#/components/schemas/ItemReceta' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '422': { $ref: '#/components/responses/E422' }
+
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-KEY
+    tokenMedico:
+      type: http
+      scheme: bearer
+
+  parameters:
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: { type: string, example: 9b2f6c1e-2c1a-4d7e-a1f0-3f5b8c7d9e10 }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+    Nodo:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        tipo: { type: string, enum: [clinico, dispensador] }
+    Paciente:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        curp: { type: string }
+        fecha_nacimiento: { type: string, format: date }
+        cobertura: { type: number }
+    Expediente:
+      type: object
+      properties:
+        id: { type: integer }
+        paciente_id: { type: integer }
+        medico_id: { type: integer }
+        nodo_id: { type: integer }
+        motivo: { type: string }
+        diagnostico: { type: string }
+        notas: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+    Medicamento:
+      type: object
+      properties:
+        id: { type: integer }
+        clave: { type: string, example: MED-005 }
+        nombre: { type: string, example: Tramadol 50 mg }
+        controlado: { type: boolean }
+        precio: { type: number }
+    ItemReceta:
+      type: object
+      properties:
+        clave: { type: string }
+        nombre: { type: string }
+        cantidad: { type: integer }
+    ResultadoRecarga:
+      type: object
+      properties:
+        recarga:
+          type: object
+          properties:
+            id: { type: integer }
+            paciente_id: { type: integer }
+            monto: { type: number }
+            nodo_id: { type: integer }
+            idempotency_key: { type: string }
+            created_at: { type: string, format: date-time }
+        cobertura: { type: number }
+
+  responses:
+    E401:
+      description: Falta la API Key, es invalida o esta revocada; o el token del medico es invalido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: API Key invalida o revocada }
+    E403:
+      description: El tipo de nodo no puede usar esa ruta
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Este nodo no tiene permiso }
+    E404:
+      description: Paciente o receta no existe, o el codigo no coincide
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Receta no encontrada }
+    E409:
+      description: Receta ya surtida o vencida, o Idempotency-Key repetida con otros datos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: La receta ya fue surtida }
+    E422:
+      description: Faltan campos o la cobertura es insuficiente
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Cobertura insuficiente }
