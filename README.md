@@ -1,59 +1,122 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Health-Core · Núcleo central
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Nodo central del sistema distribuido de telemedicina y farmacias automatizadas Health-Core.
+Es la única fuente de verdad: guarda pacientes, médicos, expedientes, recetas firmadas, cobertura
+y la auditoría de consumos. El centro clínico y el dispensador solo hablan con esta API.
 
-## About Laravel
+- API: https://healthcore-core.onrender.com/api
+- Panel de administración: https://healthcore-core.onrender.com/admin
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Hecho con Laravel 12, Sanctum y Supabase (PostgreSQL).
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Arquitectura
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+```
+Médico ──> Centro clínico ──┐  X-API-KEY + token
+                            ├──> Núcleo (Laravel) ──> Supabase
+Paciente ─> Dispensador ────┘  X-API-KEY
+Administrador ─────────────────> Panel /admin
+```
 
-## Learning Laravel
+- Cada nodo tiene una API Key. El núcleo guarda solo su hash SHA-256 y su tipo (`clinico` o `dispensador`).
+- El médico inicia sesión desde el clínico y recibe un token de Sanctum.
+- Las recetas se firman con HMAC-SHA256 usando `FIRMA_SECRET`. El código que se le da al paciente son los primeros 6 caracteres de la firma.
+- El surtido se hace en una transacción con bloqueo de la receta (`lockForUpdate`) y con `Idempotency-Key`, así una receta solo se puede surtir una vez.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Endpoints
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Todas las rutas van bajo `/api` y piden el header `X-API-KEY`. Las del clínico además piden `Authorization: Bearer <token>`.
 
-## Laravel Sponsors
+| Método | Ruta | Nodo |
+|---|---|---|
+| GET | /nodos/me | los dos |
+| POST | /auth/medicos/login | clínico |
+| GET | /pacientes?curp= | clínico |
+| POST | /pacientes | clínico |
+| GET | /pacientes/{id}/expedientes | clínico |
+| POST | /expedientes | clínico |
+| GET | /medicamentos | clínico |
+| POST | /recetas | clínico |
+| POST | /pacientes/{id}/recargas | clínico (pide `Idempotency-Key`) |
+| GET | /recetas/{folio}?codigo= | dispensador |
+| POST | /recetas/{folio}/surtir | dispensador (pide `Idempotency-Key`) |
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Los errores siempre vienen como `{ "error": "mensaje" }`:
 
-### Premium Partners
+| Código | Cuándo |
+|---|---|
+| 401 | Falta la API Key, es inválida o está revocada; token del médico inválido |
+| 403 | El tipo de nodo no puede usar esa ruta |
+| 404 | Paciente o receta no existe, o el código no coincide |
+| 409 | Receta ya surtida o vencida; `Idempotency-Key` repetida con otros datos |
+| 422 | Faltan campos o la cobertura es insuficiente |
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+El contrato completo está en [openapi.yaml](openapi.yaml).
 
-## Contributing
+## Base de datos
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Las tablas se crean con las migraciones de Laravel y tienen RLS activo, así que la API pública de
+Supabase no puede leerlas; solo el núcleo entra con el usuario de la base.
 
-## Code of Conduct
+`nodos`, `medicos`, `pacientes`, `expedientes`, `medicamentos`, `recetas`, `receta_items`,
+`consumos` (solo se inserta) y `recargas`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Datos de prueba del seeder:
 
-## Security Vulnerabilities
+- Médicos: `laura.mendoza@healthcore.test` y `carlos.ruiz@healthcore.test`, contraseña `medico123`
+- Pacientes: Juan Pérez (CURP `PELJ900101HGTRPN01`), María González (`GORM850512MGTNMR02`) y Pedro Hernández (`HESP000720HGTRTD03`, con poca cobertura)
+- Medicamentos `MED-001` a `MED-006`; `MED-005` (Tramadol) y `MED-006` (Clonazepam) son controlados
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Panel de administración
 
-## License
+En `/admin` el administrador puede:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- Crear nodos y generar su API Key (se muestra una sola vez) o revocarla
+- Registrar médicos y activarlos o desactivarlos
+- Agregar medicamentos y cambiar su precio o si son controlados
+- Ver la auditoría de consumos, con filtro de controlados y por dispensador
+
+## Instalación local
+
+No hace falta PHP instalado, todo corre con Docker.
+
+```bash
+cp .env.example .env
+# llenar DB_HOST, DB_USERNAME, DB_PASSWORD (Session pooler de Supabase), FIRMA_SECRET y ADMIN_*
+docker build -t healthcore-core .
+docker run --rm -v "$PWD":/app -w /app healthcore-core composer install
+docker run --rm -v "$PWD":/app -w /app healthcore-core php artisan key:generate
+docker run --rm -v "$PWD":/app -w /app healthcore-core php artisan migrate --seed
+docker run --rm -v "$PWD":/app -w /app -p 8088:8000 healthcore-core php artisan serve --host=0.0.0.0 --port=8000
+```
+
+El seeder imprime las API Keys de prueba la primera vez que se corre.
+
+### Variables de entorno
+
+| Variable | Para qué |
+|---|---|
+| `APP_KEY` | Llave de Laravel |
+| `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD` | Session pooler de Supabase |
+| `DB_SSLMODE` | `require` |
+| `FIRMA_SECRET` | Secreto para firmar las recetas |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Usuario del panel (los usa el seeder) |
+
+## Despliegue
+
+Se despliega en Render con el `Dockerfile` (ver `render.yaml`). Al arrancar corre las migraciones
+y levanta el servidor en el puerto que da Render. Cada push a `main` vuelve a desplegar.
+
+## Pruebas en Postman
+
+La colección está en `postman/healthcore-core.postman_collection.json`. Hay que llenar las
+variables `api_key_clinico`, `api_key_dispensador` y `api_key_revocada` y correrla en orden con el Runner.
+
+Incluye el flujo completo (login, consulta, receta, recarga, validar y surtir) y las pruebas obligatorias:
+
+- Petición sin API Key → 401
+- API Key revocada → 401
+- API Key del dispensador en una ruta del clínico → 403
+- Surtir dos veces la misma receta → 409
+- Reintento con la misma `Idempotency-Key` → mismo resultado
+- Receta con código incorrecto → 404
