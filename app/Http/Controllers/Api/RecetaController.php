@@ -16,6 +16,14 @@ class RecetaController extends Controller
 {
     public function store(Request $request)
     {
+        // el clinico manda items con medicamento_id, se pasan a claves
+        if ($request->has('items') && !$request->has('medicamentos')) {
+            $request->merge(['medicamentos' => collect($request->items)->map(fn ($i) => [
+                'clave' => Medicamento::where('id', $i['medicamento_id'] ?? 0)->value('clave'),
+                'cantidad' => $i['cantidad'] ?? null,
+            ])->all()]);
+        }
+
         $request->validate([
             'paciente_id' => 'required|exists:pacientes,id',
             'expediente_id' => 'nullable|exists:expedientes,id',
