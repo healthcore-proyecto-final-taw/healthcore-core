@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'firma' => [
+        'secret' => env('FIRMA_SECRET'),
+    ],
+
 ];
