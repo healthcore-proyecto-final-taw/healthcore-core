@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AuditoriaController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\MedicamentoController;
 use App\Http\Controllers\Admin\MedicoController;
@@ -26,4 +27,6 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/medicamentos', [MedicamentoController::class, 'index']);
     Route::post('/medicamentos', [MedicamentoController::class, 'store']);
     Route::put('/medicamentos/{medicamento}', [MedicamentoController::class, 'update']);
+
+    Route::get('/auditoria', [AuditoriaController::class, 'index']);
 });
