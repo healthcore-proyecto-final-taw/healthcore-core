@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\MedicamentoController;
+use App\Http\Controllers\Admin\MedicoController;
 use App\Http\Controllers\Admin\NodoController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,4 +18,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/nodos', [NodoController::class, 'index']);
     Route::post('/nodos', [NodoController::class, 'store']);
     Route::post('/nodos/{nodo}/revocar', [NodoController::class, 'revocar']);
+
+    Route::get('/medicos', [MedicoController::class, 'index']);
+    Route::post('/medicos', [MedicoController::class, 'store']);
+    Route::post('/medicos/{medico}/estado', [MedicoController::class, 'cambiarEstado']);
+
+    Route::get('/medicamentos', [MedicamentoController::class, 'index']);
+    Route::post('/medicamentos', [MedicamentoController::class, 'store']);
+    Route::put('/medicamentos/{medicamento}', [MedicamentoController::class, 'update']);
 });
