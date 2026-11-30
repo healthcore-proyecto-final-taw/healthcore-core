@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'nodo' => \App\Http\Middleware\NodoApiKey::class,
             'tipo' => \App\Http\Middleware\TipoNodo::class,
         ]);
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/admin/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // en la api todos los errores van como { "error": "mensaje" }
