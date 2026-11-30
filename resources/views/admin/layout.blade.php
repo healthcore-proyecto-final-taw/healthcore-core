@@ -38,6 +38,18 @@
         .aviso.error { background: #fdecea; color: #9a2b20; }
         .clave { display: block; margin-top: 6px; font-family: monospace; font-size: 14px; word-break: break-all; }
         .vacio { color: #6b7c88; text-align: center; padding: 20px; }
+        .caja { overflow-x: auto; }
+
+        /* en pantallas chicas el menu pasa arriba */
+        @media (max-width: 800px) {
+            nav { position: static; width: auto; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+            nav .marca { margin: 0 12px 0 0; width: 100%; margin-bottom: 8px; }
+            nav a.link { margin: 0; padding: 7px 10px; }
+            nav form { position: static; width: 100%; margin-top: 8px; }
+            main { margin-left: 0; padding: 20px 14px; }
+            input:not([type=checkbox]), select { min-width: 0; width: 100%; }
+            .fila { flex-direction: column; align-items: stretch; }
+        }
     </style>
 </head>
 <body>
