@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\NodoController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
@@ -11,4 +12,8 @@ Route::post('/admin/login', [AuthController::class, 'login'])->middleware('throt
 
 Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
+
+    Route::get('/nodos', [NodoController::class, 'index']);
+    Route::post('/nodos', [NodoController::class, 'store']);
+    Route::post('/nodos/{nodo}/revocar', [NodoController::class, 'revocar']);
 });
