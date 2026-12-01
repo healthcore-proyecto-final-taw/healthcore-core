@@ -2,7 +2,7 @@
 @section('titulo', 'Medicamentos')
 
 @section('contenido')
-<h1>Medicamentos</h1>
+<h1>Catálogo <span>de medicamentos</span></h1>
 <p class="sub">Catálogo que usan el centro clínico y los dispensadores. Los controlados se vigilan en la auditoría.</p>
 
 <div class="caja">
@@ -12,7 +12,7 @@
         <div class="campo"><label>Clave</label><input name="clave" placeholder="MED-007" value="{{ old('clave') }}" required></div>
         <div class="campo"><label>Nombre</label><input name="nombre" value="{{ old('nombre') }}" required></div>
         <div class="campo"><label>Precio</label><input type="number" step="0.01" min="0" name="precio" value="{{ old('precio') }}" required></div>
-        <div class="campo"><label><input type="checkbox" name="controlado" value="1" style="min-width:0"> Controlado</label></div>
+        <div class="campo"><label><input type="checkbox" name="controlado" value="1"> Controlado</label></div>
         <button class="btn" type="submit">Agregar</button>
     </form>
 </div>
@@ -33,7 +33,7 @@
                         @csrf
                         @method('PUT')
                         <input type="number" step="0.01" min="0" name="precio" value="{{ $m->precio }}" style="min-width:0;width:100px">
-                        <label><input type="checkbox" name="controlado" value="1" style="min-width:0" {{ $m->controlado ? 'checked' : '' }}> Controlado</label>
+                        <label><input type="checkbox" name="controlado" value="1" {{ $m->controlado ? 'checked' : '' }}> Controlado</label>
                         <button class="btn chico" type="submit">Guardar</button>
                     </form>
                 </td>

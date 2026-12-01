@@ -2,7 +2,7 @@
 @section('titulo', 'Nodos')
 
 @section('contenido')
-<h1>Nodos y API Keys</h1>
+<h1>Nodos <span>y API Keys</span></h1>
 <p class="sub">Cada centro clínico y dispensador se identifica con su propia API Key.</p>
 
 @if (session('clave'))

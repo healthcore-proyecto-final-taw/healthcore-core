@@ -2,7 +2,7 @@
 @section('titulo', 'Médicos')
 
 @section('contenido')
-<h1>Médicos</h1>
+<h1>Médicos <span>del sistema</span></h1>
 <p class="sub">Solo los médicos activos pueden entrar al centro clínico.</p>
 
 <div class="caja">

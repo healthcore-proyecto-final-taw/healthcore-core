@@ -5,7 +5,7 @@
 @endsection
 
 @section('contenido')
-<h1>Auditoría de consumos</h1>
+<h1>Auditoría <span>de consumos</span></h1>
 <p class="sub">Cada medicamento entregado por un dispensador. Se actualiza sola cada 15 segundos.</p>
 
 <div class="caja">
@@ -20,7 +20,7 @@
             </select>
         </div>
         <div class="campo">
-            <label><input type="checkbox" name="controlados" value="1" style="min-width:0" {{ request('controlados') ? 'checked' : '' }}> Solo controlados</label>
+            <label><input type="checkbox" name="controlados" value="1" {{ request('controlados') ? 'checked' : '' }}> Solo controlados</label>
         </div>
         <button class="btn" type="submit">Filtrar</button>
     </form>
